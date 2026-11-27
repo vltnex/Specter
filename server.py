@@ -21,6 +21,9 @@ def work(job, src, name):
     try:
         res, meta = check(src, make_llm(), job["log"].append, name=name, on_event=job["trace"].append)
         job["lines"] = read_lines(src)
+        t = job["trace"][-1]["t"] if job["trace"] else 0
+        job["trace"].append({"agent": "Reporter", "role": "Отчет и вердикт (код)", "stage": "report",
+                             "status": "done", "t": t, "duration": 0})
         job["result"] = {**res, "meta": meta, "verdict": report.verdict(res["findings"], res["failed"])[0],
                          "markdown": report.markdown(res, meta)}
     except (Exception, SystemExit) as e:  # ошибка должна дойти до страницы
