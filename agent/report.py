@@ -1,6 +1,7 @@
 """Отчет в Markdown и HTML."""
 import html
 
+ORDER = {"critical": 0, "major": 1, "minor": 2}
 SEV = {"critical": "критичный", "major": "существенный", "minor": "незначительный"}
 STATUS = {"confirmed": "подтвержден критиком", "doubtful": "требует проверки человеком",
           "unreviewed": "критиком не оценен"}
@@ -65,6 +66,12 @@ def priority(f):
     return (not (f["panel"] and f["panel"]["split"]), f["status"] != "confirmed")
 
 
+def fix_first(findings, limit=5):
+    """Сначала критичные, затем существенные; внутри: разошлась панель, подтвержден критиком, раньше в тексте."""
+    top = [f for f in findings if f["severity"] in ("critical", "major")]
+    return sorted(top, key=lambda f: (ORDER[f["severity"]], *priority(f), f["evidence"][0]["line"]))[:limit]
+
+
 def markdown(res, meta):
     reqs, fs = res["requirements"], res["findings"]
     out = ["# Отчет о проверке требований", "", "## Паспорт прогона", ""]
@@ -113,11 +120,12 @@ def markdown(res, meta):
             + (" (требует проверки)" if f["status"] == "doubtful" else "")
             for f in fs if f["severity"] == "critical"] or ["Не найдены."]
     out += questions_md(res)
-    text, first = verdict(fs, res.get("failed"))
-    first = sorted(first, key=priority)[:5]
+    text, _ = verdict(fs, res.get("failed"))
     out += ["", "## Итог", "", f"**{text}**", "", "Исправить в первую очередь:", ""]
-    out += [f"{i}. {f['id']} (строка {f['evidence'][0]['line']}): {cell(f['question'] or f['problem'])}"
-            for i, f in enumerate(first, 1)] or ["Нечего."]
+    out += [f"{i}. {f['id']}, строка {f['evidence'][0]['line']}, {SEV[f['severity']]}"
+            + (" (требует проверки)" if f["status"] == "doubtful" else "")
+            + f": {cell(f['problem'])} Исправление: {cell(f['fix'] or f['question'] or 'не предложено')}"
+            for i, f in enumerate(fix_first(fs), 1)] or ["Нечего."]
     out += trace_md(res)
     return "\n".join(out) + "\n"
 

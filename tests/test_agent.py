@@ -65,6 +65,18 @@ class CriticSelfQuoteTest(unittest.TestCase):
         self.assertEqual((kept[0]["status"], dropped), ("doubtful", []))
 
 
+class FixFirstTest(unittest.TestCase):
+    def test_critical_then_major_with_fix(self):
+        mk = lambda i, sev, line: {"id": i, "severity": sev, "status": "confirmed", "panel": None, "problem": "p" + i,
+                                   "fix": "fix" + i, "question": "q", "evidence": [{"line": line, "quote": "x"}]}
+        fs = [mk("F-1", "minor", 1), mk("F-2", "major", 2), mk("F-3", "critical", 9)] +              [mk(f"F-{i}", "major", i) for i in range(4, 9)]
+        top = report.fix_first(fs)
+        self.assertEqual([f["id"] for f in top], ["F-3", "F-2", "F-4", "F-5", "F-6"])
+        text = report.markdown({"requirements": [], "findings": fs, "dropped": [], "merged": 0,
+                                "rejected_findings": 0, "rejected_requirements": 0}, {})
+        self.assertIn("1. F-3, строка 9, критичный: pF-3 Исправление: fixF-3", text)
+
+
 class WeakTest(unittest.TestCase):
     def test_merge_adds_second_place(self):
         one = {"line": 39, "quote": "a"}
