@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import agents as A
 from .llm import LLMError
-from .pipeline import BATCH, ORDER
+from .pipeline import BATCH, ORDER, mark_weak
 from .reader import numbered
 
 STAGES = [
@@ -134,6 +134,7 @@ class Orchestrator:
         dropped, merged = [], 0
         if crit:
             findings, dropped, merged = crit["findings"], crit["dropped"], crit["merged"]
+        mark_weak(findings)
 
         self.run_panel(doc, findings, panel_size, panel_top)
 

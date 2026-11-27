@@ -53,6 +53,18 @@ class CriticTest(unittest.TestCase):
         self.assertEqual((kept[0]["status"], dropped), ("doubtful", []))
 
 
+class WeakTest(unittest.TestCase):
+    def test_merge_adds_second_place(self):
+        one = {"line": 39, "quote": "a"}
+        f = {"id": "F-1", "kind": "contradiction", "evidence": [one], "status": "unreviewed", "note": ""}
+        g = {**f, "evidence": [one]}
+        pipeline.mark_weak([g])
+        self.assertEqual(g["status"], "doubtful")
+        f["evidence"].append({"line": 40, "quote": "b"})  # критик склеил дубль со второй цитатой
+        pipeline.mark_weak([f])
+        self.assertEqual(f["status"], "unreviewed")
+
+
 class OrchestratorTest(unittest.TestCase):
     def test_stage_order_and_trace(self):
         res = pipeline.run(FakeLLM(), DOC, lambda *_: None)

@@ -98,20 +98,30 @@ def collect(lines, reqs, raw):
         sev = str(f.get("severity"))
         sev = sev if sev in ORDER else "major"
         kind = "contradiction" if f.get("kind") == "contradiction" else "other"
-        weak = kind == "contradiction" and len({e["line"] for e in evidence}) < 2 and \
-            len({norm(e["quote"]) for e in evidence}) < 2
         findings.append({
             "scope": scope, "severity": sev, "kind": kind, "evidence": evidence,
             "req_ids": [i for i in map(str, as_list(f.get("req_ids"))) if i in known],
             **{k: str(f.get(k) or "") for k in ("criterion", "problem", "question", "fix")},
-            "status": "doubtful" if weak else "unreviewed",
+            "status": "unreviewed",
             "agents": [str(f.get("_agent") or scope)],
-            "note": "Для противоречия найдена только одна цитата" if weak else "", "panel": None,
+            "note": "", "panel": None,
         })
     findings.sort(key=lambda f: (ORDER[f["severity"]], f["evidence"][0]["line"]))
     for i, f in enumerate(findings, 1):
         f["id"] = f"F-{i}"
     return findings, rejected
+
+
+def mark_weak(findings):
+    """Противоречие с цитатой только одного места не считается доказанным: его проверяет человек.
+    Считается после склейки дублей, когда у замечания собраны все цитаты."""
+    for f in findings:
+        places = len({e["line"] for e in f["evidence"]})
+        quotes = len({norm(e["quote"]) for e in f["evidence"]})
+        if f["kind"] == "contradiction" and places < 2 and quotes < 2:
+            note = "Для противоречия найдена только одна цитата"
+            f["status"], f["note"] = "doubtful", note + (f"; критик: {f['note']}" if f["note"] else "")
+    return findings
 
 
 def critic(llm, doc, lines, findings):
@@ -141,7 +151,7 @@ def critic(llm, doc, lines, findings):
                 dropped.append({**f, "status": "rejected", "note": reason, "counter": proof})
                 continue
             verdict = "doubtful"  # опровержение без цитаты не удаляет замечание
-        if f["status"] != "doubtful" and verdict in ("confirmed", "doubtful"):
+        if verdict in ("confirmed", "doubtful"):
             f["status"], f["note"] = verdict, reason
         kept[f["id"]] = f
     return list(kept.values()), dropped, merged
