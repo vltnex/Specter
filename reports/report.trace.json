@@ -1,0 +1,275 @@
+{
+ "meta": {
+  "Документ": "requirements.md",
+  "Дата": "2026-11-27 19:58 +0500",
+  "Модель": "gemini-3-flash-preview",
+  "Версия агента": "2a3dd83",
+  "Ответы модели": "новых 5, из кэша 8"
+ },
+ "workers": 2,
+ "events": [
+  {
+   "agent": "Parser",
+   "role": "Нарезка документа на отдельные требования",
+   "stage": "parse",
+   "status": "running",
+   "t": 0.0
+  },
+  {
+   "agent": "Parser",
+   "role": "Нарезка документа на отдельные требования",
+   "stage": "parse",
+   "status": "done",
+   "duration": 0.06,
+   "cached": true,
+   "found": 52,
+   "filtered": 0,
+   "t": 0.06
+  },
+  {
+   "agent": "ItemReviewer-1",
+   "role": "Проверка каждого требования (29148 5.2.5, IEEE 830 4.3)",
+   "stage": "review",
+   "status": "running",
+   "t": 0.06
+  },
+  {
+   "agent": "ItemReviewer-2",
+   "role": "Проверка каждого требования (29148 5.2.5, IEEE 830 4.3)",
+   "stage": "review",
+   "status": "running",
+   "t": 0.06
+  },
+  {
+   "agent": "ItemReviewer-1",
+   "role": "Проверка каждого требования (29148 5.2.5, IEEE 830 4.3)",
+   "stage": "review",
+   "status": "done",
+   "duration": 0.01,
+   "cached": true,
+   "found": 5,
+   "filtered": 0,
+   "t": 0.07
+  },
+  {
+   "agent": "ItemReviewer-3",
+   "role": "Проверка каждого требования (29148 5.2.5, IEEE 830 4.3)",
+   "stage": "review",
+   "status": "running",
+   "t": 0.07
+  },
+  {
+   "agent": "ItemReviewer-2",
+   "role": "Проверка каждого требования (29148 5.2.5, IEEE 830 4.3)",
+   "stage": "review",
+   "status": "done",
+   "duration": 0.01,
+   "cached": true,
+   "found": 6,
+   "filtered": 0,
+   "t": 0.07
+  },
+  {
+   "agent": "ConsistencyAgent",
+   "role": "Противоречия правил, разделов и критериев приемки",
+   "stage": "review",
+   "status": "running",
+   "t": 0.07
+  },
+  {
+   "agent": "ConsistencyAgent",
+   "role": "Противоречия правил, разделов и критериев приемки",
+   "stage": "review",
+   "status": "done",
+   "duration": 0.01,
+   "cached": true,
+   "found": 6,
+   "filtered": 0,
+   "applicable": true,
+   "t": 0.08
+  },
+  {
+   "agent": "ContractAgent",
+   "role": "Интерфейсы: методы, поля, типы, коды ответов",
+   "stage": "review",
+   "status": "running",
+   "t": 0.08
+  },
+  {
+   "agent": "ContractAgent",
+   "role": "Интерфейсы: методы, поля, типы, коды ответов",
+   "stage": "review",
+   "status": "done",
+   "duration": 0.01,
+   "cached": true,
+   "found": 6,
+   "filtered": 0,
+   "applicable": true,
+   "t": 0.09
+  },
+  {
+   "agent": "GapAgent",
+   "role": "Пропущенные сценарии, состояния, пустые разделы",
+   "stage": "review",
+   "status": "running",
+   "t": 0.09
+  },
+  {
+   "agent": "ItemReviewer-3",
+   "role": "Проверка каждого требования (29148 5.2.5, IEEE 830 4.3)",
+   "stage": "review",
+   "status": "done",
+   "duration": 0.03,
+   "cached": true,
+   "found": 5,
+   "filtered": 0,
+   "t": 0.09
+  },
+  {
+   "agent": "GapAgent",
+   "role": "Пропущенные сценарии, состояния, пустые разделы",
+   "stage": "review",
+   "status": "done",
+   "duration": 0.01,
+   "cached": true,
+   "found": 6,
+   "filtered": 0,
+   "applicable": true,
+   "t": 0.1
+  },
+  {
+   "agent": "Verifier",
+   "role": "Проверка цитат кодом",
+   "stage": "verify",
+   "status": "running",
+   "t": 0.1
+  },
+  {
+   "agent": "Verifier",
+   "role": "Проверка цитат кодом",
+   "stage": "verify",
+   "status": "done",
+   "duration": 0.05,
+   "cached": null,
+   "found": 34,
+   "filtered": 0,
+   "t": 0.14
+  },
+  {
+   "agent": "Critic",
+   "role": "Опровержение замечаний и склейка дублей",
+   "stage": "critic",
+   "status": "running",
+   "t": 0.14
+  },
+  {
+   "agent": "Critic",
+   "role": "Опровержение замечаний и склейка дублей",
+   "stage": "critic",
+   "status": "done",
+   "duration": 0.01,
+   "cached": true,
+   "found": 17,
+   "filtered": 17,
+   "t": 0.16
+  },
+  {
+   "agent": "ScenarioWriter",
+   "role": "Нейтральные проверочные ситуации для панели",
+   "stage": "panel",
+   "status": "running",
+   "t": 0.16
+  },
+  {
+   "agent": "ScenarioWriter",
+   "role": "Нейтральные проверочные ситуации для панели",
+   "stage": "panel",
+   "status": "done",
+   "duration": 18.31,
+   "cached": false,
+   "found": 5,
+   "filtered": 0,
+   "t": 18.47
+  },
+  {
+   "agent": "Developer-1",
+   "role": "Отдельное прочтение: что сделает реализация",
+   "stage": "panel",
+   "status": "running",
+   "t": 18.47
+  },
+  {
+   "agent": "Developer-2",
+   "role": "Отдельное прочтение: что сделает реализация",
+   "stage": "panel",
+   "status": "running",
+   "t": 18.47
+  },
+  {
+   "agent": "Developer-2",
+   "role": "Отдельное прочтение: что сделает реализация",
+   "stage": "panel",
+   "status": "done",
+   "duration": 27.14,
+   "cached": false,
+   "found": 5,
+   "filtered": 0,
+   "t": 45.61
+  },
+  {
+   "agent": "Developer-3",
+   "role": "Отдельное прочтение: что сделает реализация",
+   "stage": "panel",
+   "status": "running",
+   "t": 45.61
+  },
+  {
+   "agent": "Developer-1",
+   "role": "Отдельное прочтение: что сделает реализация",
+   "stage": "panel",
+   "status": "done",
+   "duration": 45.17,
+   "cached": false,
+   "found": 5,
+   "filtered": 0,
+   "t": 63.64
+  },
+  {
+   "agent": "Developer-3",
+   "role": "Отдельное прочтение: что сделает реализация",
+   "stage": "panel",
+   "status": "done",
+   "duration": 25.83,
+   "cached": false,
+   "found": 5,
+   "filtered": 0,
+   "t": 71.44
+  },
+  {
+   "agent": "QuestionAgent",
+   "role": "Вопросы аналитику: объединение и порядок",
+   "stage": "questions",
+   "status": "running",
+   "t": 71.45
+  },
+  {
+   "agent": "QuestionAgent",
+   "role": "Вопросы аналитику: объединение и порядок",
+   "stage": "questions",
+   "status": "done",
+   "duration": 9.57,
+   "cached": false,
+   "found": 9,
+   "filtered": 0,
+   "t": 81.02
+  },
+  {
+   "agent": "Reporter",
+   "role": "Отчет и вердикт (код)",
+   "stage": "report",
+   "status": "done",
+   "t": 81.02,
+   "duration": 0
+  }
+ ]
+}
