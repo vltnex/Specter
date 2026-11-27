@@ -147,10 +147,14 @@ def critic(llm, doc, lines, findings):
         verdict, reason = str(r.get("verdict")), str(r.get("reason") or "")
         if verdict == "rejected":
             proof = locate(lines, r)
-            if proof:
+            own = {e["line"] for e in f["evidence"]}
+            if proof and proof["line"] not in own:
                 dropped.append({**f, "status": "rejected", "note": reason, "counter": proof})
                 continue
-            verdict = "doubtful"  # опровержение без цитаты не удаляет замечание
+            # опровержение без цитаты или цитатой того же места, где найден дефект, не удаляет замечание
+            verdict = "doubtful"
+            reason = ("Критик сослался на то же место, что и замечание: опровержение не принято. " if proof else
+                      "Критик не привел цитату-опровержение. ") + reason
         if verdict in ("confirmed", "doubtful"):
             f["status"], f["note"] = verdict, reason
         kept[f["id"]] = f

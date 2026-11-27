@@ -53,6 +53,18 @@ class CriticTest(unittest.TestCase):
         self.assertEqual((kept[0]["status"], dropped), ("doubtful", []))
 
 
+class CriticSelfQuoteTest(unittest.TestCase):
+    def test_rejection_with_own_line_is_not_accepted(self):
+        class C:
+            def ask(self, *a, **k):
+                return {"reviews": [{"id": "F-1", "verdict": "rejected", "line": 1, "quote": Q3}]}
+        line = pipeline.locate(DOC, {"quote": Q3})["line"]
+        f = {"id": "F-1", "problem": "p", "evidence": [{"line": line, "quote": Q3}], "status": "unreviewed",
+             "note": "", "req_ids": []}
+        kept, dropped, _ = pipeline.critic(C(), "", DOC, [f])
+        self.assertEqual((kept[0]["status"], dropped), ("doubtful", []))
+
+
 class WeakTest(unittest.TestCase):
     def test_merge_adds_second_place(self):
         one = {"line": 39, "quote": "a"}
