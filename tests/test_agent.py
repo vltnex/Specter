@@ -53,5 +53,42 @@ class CriticTest(unittest.TestCase):
         self.assertEqual((kept[0]["status"], dropped), ("doubtful", []))
 
 
+class OrchestratorTest(unittest.TestCase):
+    def test_stage_order_and_trace(self):
+        res = pipeline.run(FakeLLM(), DOC, lambda *_: None)
+        done = [e for e in res["trace"] if e["status"] == "done"]
+        stages = [e["stage"] for e in done]
+        order = ["parse", "review", "verify", "critic", "panel", "questions"]
+        self.assertEqual([s for s in order if s in stages], order)
+        self.assertEqual(stages, sorted(stages, key=order.index))  # этапы не перемешаны
+        starts = {e["agent"] for e in res["trace"] if e["status"] == "running"}
+        self.assertEqual(starts, {e["agent"] for e in done})  # у каждого старта есть конец
+        self.assertTrue(all("duration" in e and "found" in e for e in done))
+
+    def test_parallel_failure_is_isolated(self):
+        res = pipeline.run(FakeLLM(fail="интерфейсам"), DOC, lambda *_: None)
+        self.assertEqual([x["agent"] for x in res["failed"]], ["ContractAgent"])
+        self.assertEqual(len(res["findings"]), 1)  # остальные агенты отработали
+        self.assertIn("failed", {e["status"] for e in res["trace"] if e["agent"] == "ContractAgent"})
+        text = report.markdown(res, {})
+        self.assertIn("Невыполненные проверки", text)
+        self.assertIn("Проверка неполная", report.verdict(res["findings"], res["failed"])[0])
+
+    def test_questions_link_to_findings(self):
+        res = pipeline.run(FakeLLM(), DOC, lambda *_: None)
+        ids = {f["id"] for f in res["findings"]}
+        self.assertEqual(len(res["questions"]), 1)  # вопрос со ссылкой на F-99 отброшен
+        self.assertTrue(all(set(q["finding_ids"]) <= ids for q in res["questions"]))
+
+    def test_questions_fallback(self):
+        res = pipeline.run(FakeLLM(fail="вопросов аналитику"), DOC, lambda *_: None)
+        self.assertEqual(res["questions"][0]["finding_ids"], ["F-1"])
+        self.assertNotEqual(res["questions_source"], "QuestionAgent")
+
+    def test_parser_failure_stops_run(self):
+        with self.assertRaises(Exception):
+            pipeline.run(FakeLLM(fail="Выдели ВСЕ"), DOC, lambda *_: None)
+
+
 if __name__ == "__main__":
     unittest.main()

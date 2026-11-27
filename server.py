@@ -19,8 +19,9 @@ BUSY = threading.Lock()
 
 def work(job, src, name):
     try:
-        res, meta = check(src, make_llm(), job["log"].append, name=name)
-        job["result"] = {**res, "meta": meta, "verdict": report.verdict(res["findings"])[0],
+        res, meta = check(src, make_llm(), job["log"].append, name=name, on_event=job["trace"].append)
+        job["lines"] = read_lines(src)
+        job["result"] = {**res, "meta": meta, "verdict": report.verdict(res["findings"], res["failed"])[0],
                          "markdown": report.markdown(res, meta)}
     except (Exception, SystemExit) as e:  # ошибка должна дойти до страницы
         job["error"] = str(e) or type(e).__name__
@@ -69,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         with tempfile.NamedTemporaryFile(delete=False, suffix=Path(name).suffix) as f:
             f.write(data)
         job_id = uuid.uuid4().hex
-        job = JOBS[job_id] = {"log": [], "result": None, "error": None}
+        job = JOBS[job_id] = {"log": [], "trace": [], "lines": None, "result": None, "error": None}
         threading.Thread(target=work, args=(job, f.name, name), daemon=True).start()
         self.send(202, {"id": job_id})
 

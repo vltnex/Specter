@@ -15,6 +15,8 @@ def block(f):
            f"- Важность: **{SEV[f['severity']]}**; критерий: {cell(f['criterion'])}",
            f"- Статус: {STATUS[f['status']]}" + (f" ({cell(f['note'])})" if f["note"] else ""),
            f"- Требования: {', '.join(f['req_ids']) or 'набор в целом'}"]
+    if f.get("agents"):
+        out.append(f"- Нашел: {', '.join(f['agents'])}")
     out += [f"- Строка {e['line']}: «{cell(e['quote'])}»" for e in f["evidence"]]
     p = f["panel"]
     if p:
@@ -29,7 +31,23 @@ def block(f):
     return out
 
 
-def verdict(findings):
+CORE = ("ItemReviewer", "ConsistencyAgent", "ContractAgent", "GapAgent", "Critic")
+
+
+def incomplete(failed):
+    """Сбои агентов, без которых проверка неполная (панель и вопросы на вердикт не влияют)."""
+    return [x for x in failed or [] if x["agent"].startswith(CORE)]
+
+
+def verdict(findings, failed=None):
+    text, first = base_verdict(findings)
+    miss = incomplete(failed)
+    if miss:
+        text += " Проверка неполная: не выполнено " + ", ".join(x["agent"] for x in miss) + "."
+    return text, first
+
+
+def base_verdict(findings):
     sure = [f for f in findings if f["status"] != "doubtful"]
     crit = [f for f in sure if f["severity"] == "critical"]
     if crit:
@@ -71,6 +89,12 @@ def markdown(res, meta):
         out += block(f)
     if not set_fs:
         out += ["Нарушений набора не найдено.", ""]
+    na = [k for k, v in res.get("applicable", {}).items() if not v]
+    if na:
+        out += [f"Не применимо: {', '.join(na)} (в документе нет соответствующих элементов).", ""]
+    if res.get("failed"):
+        out += ["## Невыполненные проверки", ""]
+        out += [f"- {x['agent']} ({x['role']}): {cell(x['error'])}" for x in res["failed"]] + [""]
     if res["dropped"]:
         out += ["## Отклонено критиком (в сводку не входит)", ""]
         out += [f"- {f['id']}: {cell(f['problem'])}. Ответ в строке {f['counter']['line']}: "
@@ -88,12 +112,41 @@ def markdown(res, meta):
     out += [f"- {f['id']}, строка {f['evidence'][0]['line']}: {cell(f['problem'])}"
             + (" (требует проверки)" if f["status"] == "doubtful" else "")
             for f in fs if f["severity"] == "critical"] or ["Не найдены."]
-    text, first = verdict(fs)
+    out += questions_md(res)
+    text, first = verdict(fs, res.get("failed"))
     first = sorted(first, key=priority)[:5]
     out += ["", "## Итог", "", f"**{text}**", "", "Исправить в первую очередь:", ""]
     out += [f"{i}. {f['id']} (строка {f['evidence'][0]['line']}): {cell(f['question'] or f['problem'])}"
             for i, f in enumerate(first, 1)] or ["Нечего."]
+    out += trace_md(res)
     return "\n".join(out) + "\n"
+
+
+def questions_md(res):
+    qs = res.get("questions") or []
+    if not qs:
+        return []
+    out = ["", "## Вопросы аналитику", "", f"Источник: {res.get('questions_source', 'QuestionAgent')}.", ""]
+    for title, flag in (("Блокирующие", True), ("Остальные", False)):
+        part = [q for q in qs if q["blocking"] == flag]
+        if part:
+            out += [f"### {title}", ""]
+            out += [f"- {q['id']} ({', '.join(q['finding_ids'])}): {cell(q['text'])}" for q in part] + [""]
+    return out
+
+
+def trace_md(res):
+    ev = [e for e in res.get("trace", []) if e["status"] != "running"]
+    if not ev:
+        return []
+    out = ["", "## Трасса агентов", "", f"Параллельных запросов к модели: до {res.get('workers', 1)}.", "",
+           "| Агент | Роль | Статус | Время, с | Из кэша | Нашел | Отсеял |", "|---|---|---|---|---|---|---|"]
+    st = {"done": "готово", "failed": "сбой"}
+    for e in ev:
+        cache = {True: "да", False: "нет"}.get(e.get("cached"), "")
+        out.append(f"| {e['agent']} | {cell(e.get('role', ''))} | {st.get(e['status'], e['status'])} | "
+                   f"{e.get('duration', '')} | {cache} | {e.get('found', '')} | {e.get('filtered', '')} |")
+    return out + [""]
 
 
 CSS = """body{font:15px/1.55 system-ui,sans-serif;max-width:920px;margin:auto;padding:24px;background:#080a0e;color:#fff}
@@ -107,7 +160,7 @@ def html_page(res, meta):
     fs = res["findings"]
     out = [f"<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content='width=device-width'>"
            f"<title>SpecDuel</title><style>{CSS}</style><h1>SpecDuel</h1>",
-           f"<small>{e(' · '.join(map(str, meta.values())))}</small><h2>{e(verdict(fs)[0])}</h2>"]
+           f"<small>{e(' · '.join(map(str, meta.values())))}</small><h2>{e(verdict(fs, res.get('failed'))[0])}</h2>"]
     for f in sorted(fs, key=priority):
         out.append(f"<div class=c><small>{f['id']} · {SEV[f['severity']]} · {STATUS[f['status']]}</small><h3>{e(f['problem'])}</h3>")
         out += [f"<p><small>Строка {x['line']}:</small> <q>{e(x['quote'])}</q></p>" for x in f["evidence"]]

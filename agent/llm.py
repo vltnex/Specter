@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -30,6 +31,8 @@ class Gemini:
             raise LLMError("Нет GEMINI_API_KEY. Скопируйте .env.example в .env и впишите ключ.")
         self.cache = Path(cache_dir) if cache_dir else None
         self.calls = self.cached = 0
+        self.lock = threading.Lock()  # агенты вызывают модель из нескольких потоков
+        self.local = threading.local()  # local.hit: был ли последний ответ этого потока из кэша
 
     def ask(self, system: str, user: str, temperature: float = 0.1, salt: str = "") -> dict:
         path = None
@@ -39,15 +42,21 @@ class Gemini:
             if path.exists():
                 try:
                     result = json.loads(path.read_text(encoding="utf-8"))
-                    self.cached += 1
+                    with self.lock:
+                        self.cached += 1
+                    self.local.hit = True
                     return result
                 except ValueError:
                     pass
         result = self._request(system, user, temperature)
-        self.calls += 1
+        self.local.hit = False
+        with self.lock:
+            self.calls += 1
         if path:
             self.cache.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+            tmp.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, path)  # другой поток не прочитает недописанный файл
         return result
 
     def _request(self, system, user, temperature):

@@ -1,6 +1,7 @@
 """python main.py <файл требований> <файл отчета>"""
 import argparse
 import datetime
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -28,8 +29,8 @@ def make_llm(cache=True):
     return Gemini(ROOT / ".cache" if cache else None)
 
 
-def check(src, llm, log=print, panel_size=5, panel_top=5, name=None):
-    res = pipeline.run(llm, read_lines(src), log, panel_size, panel_top)
+def check(src, llm, log=print, panel_size=5, panel_top=5, name=None, on_event=None):
+    res = pipeline.run(llm, read_lines(src), log, panel_size, panel_top, on_event)
     meta = {"Документ": name or Path(src).name,
             "Дата": datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %z"),
             "Модель": llm.model, "Версия агента": version()}
@@ -54,9 +55,23 @@ def main():
     except (LLMError, OSError) as e:
         sys.exit(str(e))
     out.parent.mkdir(parents=True, exist_ok=True)
+    write_all(out, res, meta)
+    print(f"Готово: {out}, {out.with_suffix('.html')}, {trace_path(out)}")
+
+
+def trace_path(out):
+    return out.with_name(out.name + ".trace.json")
+
+
+def write_all(out, res, meta):
+    """Reporter (код): markdown, HTML и трасса. Событие Reporter тоже попадает в трассу."""
+    t = res["trace"][-1]["t"] if res.get("trace") else 0
+    res.setdefault("trace", []).append({"agent": "Reporter", "role": "Отчет и вердикт (код)", "stage": "report",
+                                        "status": "done", "t": t, "duration": 0})
     out.write_text(report.markdown(res, meta), encoding="utf-8")
     out.with_suffix(".html").write_text(report.html_page(res, meta), encoding="utf-8")
-    print(f"Готово: {out} и {out.with_suffix('.html')}")
+    trace_path(out).write_text(json.dumps({"meta": meta, "workers": res.get("workers"), "events": res["trace"]},
+                                          ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":
