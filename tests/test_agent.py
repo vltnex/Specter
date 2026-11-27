@@ -68,7 +68,8 @@ class CriticSelfQuoteTest(unittest.TestCase):
 class FixFirstTest(unittest.TestCase):
     def test_critical_then_major_with_fix(self):
         mk = lambda i, sev, line: {"id": i, "severity": sev, "status": "confirmed", "panel": None, "problem": "p" + i,
-                                   "fix": "fix" + i, "question": "q", "evidence": [{"line": line, "quote": "x"}]}
+                                   "fix": "fix" + i, "question": "q", "evidence": [{"line": line, "quote": "x"}],
+                                   "scope": "set", "kind": "other", "criterion": "c", "req_ids": [], "note": ""}
         fs = [mk("F-1", "minor", 1), mk("F-2", "major", 2), mk("F-3", "critical", 9)] +              [mk(f"F-{i}", "major", i) for i in range(4, 9)]
         top = report.fix_first(fs)
         self.assertEqual([f["id"] for f in top], ["F-3", "F-2", "F-4", "F-5", "F-6"])
