@@ -105,7 +105,8 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px
 <div class="orb o1" aria-hidden="true"></div><div class="orb o2" aria-hidden="true"></div>
 <main>
 <nav class="glass" aria-label="Шаги"><span class="logo">SpecDuel</span><div id="tabs"></div></nav>
-<div id="app" aria-live="polite"></div>
+<p id="status" class="muted" aria-live="polite" style="position:absolute;left:-9999px"></p>
+<div id="app"></div>
 </main>
 <script>
 const $ = (tag, props = {}, ...kids) => {
@@ -206,7 +207,7 @@ function agentsScreen() {
   return $("section", {},
     $("div", {className: "row"},
       $("div", {}, $("h1", {}, S.busy ? "Агенты работают" : S.data ? "Проверка готова" : "Агенты"),
-        $("p", {className: "muted"}, S.busy ? (S.log.at(-1) || "Запускаю") + ` · ${secs} с` :
+        $("p", {className: "muted"}, S.busy ? $("span", {}, (S.log.at(-1) || "Запускаю") + " · ", $("span", {id: "secs"}, `${secs} с`)) :
           S.data ? `Готово за ${secs} с. Сбоев: ${S.data.failed.length}.` : "Загрузите файл, и здесь появится ход проверки.")),
       S.data ? $("button", {onclick: () => go(3)}, "Смотреть дефекты") : !S.busy && $("button", {onclick: () => go(1)}, "Загрузить файл")),
     S.error && $("div", {className: "error", role: "alert"}, "Проверка остановилась: " + S.error),
@@ -329,8 +330,12 @@ function render() {
     return b;
   }));
   document.getElementById("app").replaceChildren([fileScreen, agentsScreen, defectsScreen, questionsScreen][S.step - 1]());
+  const status = S.error ? "Проверка остановилась: " + S.error : S.busy ? (S.log.at(-1) || "Запускаю") : S.data ? "Проверка готова" : "";
+  const live = document.getElementById("status");
+  if (live.textContent !== status) live.textContent = status;
 }
-setInterval(() => { if (S.busy && S.step === 2) render(); }, 1000);
+// раз в секунду меняется только счетчик времени, граф перерисовывается по событиям трассы
+setInterval(() => { const el = document.getElementById("secs"); if (S.busy && el) el.textContent = Math.round((Date.now() - S.t0) / 1000) + " с"; }, 1000);
 render();
 </script>
 </body>

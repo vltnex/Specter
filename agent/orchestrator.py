@@ -62,6 +62,8 @@ class Orchestrator:
         """Запуск одного агента с событиями в трассе. Сбой не роняет прогон, если агент не обязательный."""
         self.trace.emit(agent=agent.name, role=agent.role, stage=stage, status="running")
         start = time.monotonic()
+        if getattr(self.llm, "local", None) is not None:
+            self.llm.local.hit = None  # агент без запроса к модели не должен унаследовать чужой флаг кэша
         try:
             out = agent.run(inp)
         except (LLMError, OSError, ValueError, KeyError, TypeError, AttributeError) as e:

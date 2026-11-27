@@ -66,7 +66,7 @@ class SetAgent(Agent):
     def run(self, inp):
         slim = [{k: r[k] for k in ("id", "doc_id", "summary", "line")} for r in inp["requirements"]]
         data = self.ask(self.prompt, f"{inp['doc']}\n\nТРЕБОВАНИЯ:\n{json.dumps(slim, ensure_ascii=False)}")
-        applicable = data.get("applicable") is not False
+        applicable = str(data.get("applicable")).strip().lower() not in ("false", "0")
         return {"findings": pl.items(data, "findings") if applicable else [], "applicable": applicable}
 
 
