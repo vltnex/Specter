@@ -26,7 +26,7 @@ def load_env(path=".env") -> None:
 class Gemini:
     def __init__(self, cache_dir=None):
         self.key = os.environ.get("GEMINI_API_KEY", "")
-        self.model = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+        self.model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash")
         if not self.key or self.key.startswith("your_"):
             raise LLMError("Нет GEMINI_API_KEY. Скопируйте .env.example в .env и впишите ключ.")
         self.cache = Path(cache_dir) if cache_dir else None

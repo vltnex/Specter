@@ -11,7 +11,7 @@
 
 ## Ключ
 Получите бесплатный ключ на https://aistudio.google.com/, скопируйте `.env.example`
-в `.env` и впишите ключ в `GEMINI_API_KEY`. Модель задается в `GEMINI_MODEL`.
+в `.env` и впишите ключ в `GEMINI_API_KEY`. Модель задается в `GEMINI_MODEL`. Прогон делался на `gemini-3.5-flash` (на 27.11.2026 `gemini-3.8-flash` отвечала 503 из-за нагрузки, `gemini-2.5-flash` закрыта для новых ключей). Список доступных моделей: `python -m tools.models`.
 
 ## Запуск одной командой
     python main.py docs/requirements.md out/report.md
