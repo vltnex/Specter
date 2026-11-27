@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SpecDuel</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;600&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080a0e;color:#fff;font:16px/1.55 Onest,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+.orb{position:fixed;border-radius:50%;z-index:-1}
+.o1{width:560px;height:560px;background:#009dff;top:240px;left:-260px}
+.o2{width:360px;height:360px;background:#0057d9;top:90px;right:-130px}
+main{max-width:1000px;margin:auto;padding:20px 20px 60px}
+.glass{background:rgba(24,30,40,.55);backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 20px 50px rgba(0,0,0,.35);border-radius:32px}
+nav{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:8px 8px 8px 24px;position:sticky;top:12px;z-index:5}
+h1,h2,h3,.logo,.num{font-family:Unbounded,system-ui,sans-serif}
+.logo{font-size:16px}h1{font-size:clamp(26px,5vw,44px);line-height:1.18;margin:0}h2{font-size:20px;margin:0}
+button,.btn{min-height:48px;padding:0 24px;border:0;border-radius:999px;font:600 15px Onest,system-ui,sans-serif;cursor:pointer;background:#009dff;color:#04121f}
+button.ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.25)}
+button.tab{background:transparent;color:#fff;min-height:44px}button.tab[aria-current=step]{background:#fff;color:#080a0e}
+button:disabled{opacity:.4;cursor:default}button:focus-visible,label:focus-within{outline:3px solid #fff;outline-offset:2px}
+section{display:flex;flex-direction:column;gap:22px;margin-top:28px}
+.hero{align-items:center;text-align:center;padding:64px 24px}
+.card{padding:24px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.chip{display:inline-block;padding:5px 14px;border-radius:99px;background:#232b37;font-size:13px;font-weight:600;margin:0 6px 6px 0}
+.chip.critical{background:#ffd2cc;color:#6b0d05}.chip.major{background:#ffe2ad;color:#573500}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+button.option{border-radius:28px;text-align:left;padding:22px 24px;white-space:normal;color:#fff;height:100%}
+button.option[aria-pressed=true]{outline:3px solid #fff;outline-offset:3px}
+.num{display:block;font-size:56px;line-height:1.2;color:#4dbaff}
+.dots{display:flex;gap:6px;margin:6px 0 10px}.dot{width:14px;height:14px;border-radius:50%;border:2px solid #4dbaff}.dot.on{background:#4dbaff}
+blockquote{margin:0;padding:12px 16px;background:#111722;border-radius:14px}blockquote small{display:block;color:#a9b4c2}
+.list{display:flex;flex-direction:column;gap:8px}
+.list button{border-radius:18px;text-align:left;padding:12px 18px;background:#151b25;color:#fff;font-weight:400}
+.list button[aria-current=true]{background:#fff;color:#080a0e}
+textarea{width:100%;border:0;border-radius:18px;padding:16px;font:16px/1.5 Onest,system-ui,sans-serif;background:#fff;color:#080a0e}
+.error{background:#ffd2cc;color:#6b0d05;border-radius:18px;padding:14px 20px}
+button.option{font-weight:400}
+@media(max-width:520px){nav{justify-content:center;padding:10px 6px}.logo{width:100%;text-align:center}#tabs{display:flex}button.tab{padding:0 12px;font-size:14px}}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}label.btn{display:inline-flex;align-items:center}
+</style>
+</head>
+<body>
+<div class="orb o1" aria-hidden="true"></div><div class="orb o2" aria-hidden="true"></div>
+<main>
+<nav class="glass" aria-label="Шаги"><span class="logo">SpecDuel</span><div id="tabs"></div></nav>
+<div id="app" aria-live="polite"></div>
+</main>
+<script>
+const $ = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.startsWith("on") ? n.addEventListener(k.slice(2), v) : k in n && k !== "list" ? n[k] = v : n.setAttribute(k, v);
+  n.append(...kids.flat().filter(x => x !== null && x !== undefined && x !== false));
+  return n;
+};
+const SEV = {critical: "Критичный", major: "Существенный", minor: "Незначительный"};
+const STATUS = {confirmed: "Подтвержден критиком", doubtful: "Проверить вручную", unreviewed: "Критиком не оценен"};
+const S = {step: 1, data: null, order: [], current: 0, picks: {}, questions: {}, log: [], busy: false, error: ""};
+const split = f => f.panel && f.panel.split;
+
+function go(step) { S.step = step; render(); window.scrollTo(0, 0); }
+
+async function upload(file) {
+  if (!file) return;
+  Object.assign(S, {busy: true, error: "", log: [], data: null});
+  render();
+  try {
+    const r = await fetch("/check?name=" + encodeURIComponent(file.name), {method: "POST", headers: {"X-SpecDuel": "1"}, body: file});
+    const start = await r.json();
+    if (!r.ok) throw new Error(start.error);
+    for (;;) {
+      await new Promise(done => setTimeout(done, 1000));
+      const job = await (await fetch("/job/" + start.id)).json();
+      if (job.error) throw new Error(job.error);
+      if (job.log.length !== S.log.length) { S.log = job.log; render(); }
+      if (job.result) { load(job.result); break; }
+    }
+  } catch (e) { S.error = e.message; }
+  S.busy = false;
+  render();
+}
+
+function load(data) {
+  S.data = data;
+  const rank = f => [split(f) ? 0 : 1, f.status === "doubtful" ? 1 : 0, ["critical", "major", "minor"].indexOf(f.severity)].join("");
+  S.order = [...data.findings].sort((a, b) => rank(a).localeCompare(rank(b)));
+  S.current = 0; S.picks = {}; S.questions = {}; S.step = 2;
+}
+
+function start() {
+  const input = $("input", {type: "file", accept: ".pdf,.md,.txt,.docx", onchange: e => upload(e.target.files[0])});
+  return $("section", {className: "glass hero"},
+    $("h1", {}, S.busy ? "Проверяю документ" : "Проверь ТЗ до разработки"),
+    $("p", {}, S.busy ? (S.log.at(-1) || "Запускаю") : "PDF, DOCX, MD или TXT"),
+    S.error && $("div", {className: "error", role: "alert"}, S.error),
+    !S.busy && $("label", {className: "btn"}, "Выбрать файл", input),
+    S.busy && $("div", {}, S.log.slice(0, -1).map(x => $("div", {}, "✓ " + x))));
+}
+
+function panelView(f) {
+  const p = f.panel, picked = S.picks[f.id];
+  return [
+    $("p", {}, p.situation),
+    $("div", {className: "options"}, p.options.map(o => {
+      const n = p.tally[o], open = picked !== undefined;
+      return $("button", {className: "option glass", "aria-pressed": String(picked === o), onclick: () => { S.picks[f.id] = o; render(); }},
+        open && $("span", {className: "num"}, `${n} из ${p.votes.length}`),
+        open && $("span", {className: "dots", "aria-hidden": "true"}, p.votes.map((_, i) => $("span", {className: "dot" + (i < n ? " on" : "")}))),
+        o,
+        open && p.votes.filter(v => v.option === o).slice(0, 2).map(v => $("p", {}, `Разработчик ${v.dev}${v.line ? ", строка " + v.line : ""}: ${v.why}`)));
+    })),
+    $("strong", {}, picked === undefined ? "Нажми: как сделал бы ты? Потом увидишь голоса." :
+      p.split ? "Прочтения разошлись. Требование нужно уточнить." : "Прочтения совпали. Это не доказывает однозначность.")];
+}
+
+function defects() {
+  const f = S.order[S.current];
+  if (!f) return $("section", {className: "glass hero"}, $("h1", {}, S.data.verdict));
+  return $("section", {},
+    $("strong", {}, S.data.verdict),
+    $("div", {}, $("span", {className: "chip " + f.severity}, SEV[f.severity]), $("span", {className: "chip"}, STATUS[f.status]),
+      $("span", {className: "chip"}, `${S.current + 1} из ${S.order.length}`)),
+    $("h1", {}, f.panel ? f.panel.question : f.problem),
+    f.panel && panelView(f),
+    (!f.panel || S.picks[f.id] !== undefined) && $("div", {className: "glass card list"},
+      $("h2", {}, f.panel ? f.problem : "Где в документе"),
+      f.evidence.map(e => $("blockquote", {}, $("small", {}, "Строка " + e.line), e.quote)),
+      f.note && $("div", {}, "Критик: " + f.note),
+      f.fix && $("div", {}, "Как исправить: " + f.fix)),
+    $("div", {className: "glass card row"},
+      $("button", {className: "ghost", disabled: S.current === 0, onclick: () => { S.current--; render(); }}, "Назад"),
+      $("button", {className: "ghost", onclick: () => { S.questions[f.id] ? delete S.questions[f.id] : S.questions[f.id] = f.question || f.problem; render(); }},
+        S.questions[f.id] ? "Убрать вопрос" : "Взять вопрос аналитику"),
+      S.current < S.order.length - 1 ? $("button", {onclick: () => { S.current++; render(); }}, "Следующий дефект")
+        : $("button", {onclick: () => go(3)}, "К вопросам")),
+    $("h2", {}, "Все замечания"),
+    $("div", {className: "list"}, S.order.map((x, i) => $("button", {"aria-current": String(i === S.current), onclick: () => { S.current = i; render(); window.scrollTo(0, 0); }},
+      `${x.id} · ${SEV[x.severity]}${split(x) ? " · панель разошлась" : ""} · ${x.problem}`))));
+}
+
+function questions() {
+  const ids = Object.keys(S.questions);
+  const text = () => ids.map((id, i) => `${i + 1}. ${S.questions[id]}`).join("\n");
+  const download = () => {
+    const a = $("a", {href: URL.createObjectURL(new Blob([S.data.markdown], {type: "text/markdown"})), download: "report.md"});
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const copy = e => navigator.clipboard.writeText(text()).then(() => e.target.textContent = "Скопировано", () => e.target.textContent = "Не удалось скопировать");
+  return $("section", {},
+    $("h1", {}, "Вопросы аналитику"),
+    !ids.length && $("p", {}, "Пока пусто. Вернись к дефектам и нажми «Взять вопрос аналитику»."),
+    ids.map(id => $("div", {className: "glass card"}, $("label", {htmlFor: "q" + id}, id),
+      $("textarea", {id: "q" + id, rows: 3, value: S.questions[id], oninput: e => S.questions[id] = e.target.value}))),
+    $("div", {className: "glass card row"},
+      $("button", {className: "ghost", onclick: download}, "Скачать отчет"),
+      $("button", {className: "ghost", onclick: () => go(1)}, "Новый файл"),
+      $("button", {disabled: !ids.length, onclick: copy}, "Скопировать вопросы")));
+}
+
+function render() {
+  document.getElementById("tabs").replaceChildren(...["1. Файл", "2. Дефекты", "3. Вопросы"].map((name, i) => {
+    const b = $("button", {className: "tab", disabled: i > 0 && !S.data, onclick: () => go(i + 1)}, name);
+    if (S.step === i + 1) b.setAttribute("aria-current", "step");
+    return b;
+  }));
+  document.getElementById("app").replaceChildren([start, defects, questions][S.step - 1]());
+}
+render();
+</script>
+</body>
+</html>

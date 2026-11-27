@@ -1,0 +1,8 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Прогон агента", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/main.py", "args": ["docs/requirements.md", "out/report.md"], "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "Веб-сервер", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/server.py", "cwd": "${workspaceFolder}", "console": "integratedTerminal" },
+    { "name": "Тесты", "type": "debugpy", "request": "launch", "module": "unittest", "args": ["-v"], "cwd": "${workspaceFolder}", "console": "integratedTerminal" }
+  ]
+}
